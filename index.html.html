@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>らでんを探せ — 盤面コードで共有</title>
+<style>
+  button,[role="button"],input{ min-height:2.25rem; }
+  body{ padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)); }
+  :root{
+    --bg-top:#fbf5f0; --bg-bottom:#f6ede6; --panel:#fffaf6; --border:#ead9cc;
+    --text:#3b2f2f; --sub:#7d6b66; --danger:#e54838; --success:#2e8b57;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; }
+  body{ margin:0; padding:10px 12px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",-apple-system,sans-serif; background:linear-gradient(180deg,var(--bg-top),var(--bg-bottom)); color:var(--text); display:flex; flex-direction:column; align-items:center; height:100dvh; overflow:hidden; }
+  .shell{ width:100%; max-width:460px; height:100%; min-height:0; display:flex; flex-direction:column; gap:7px; }
+  .header-bar{ display:flex; align-items:center; justify-content:space-between; padding:0 2px; flex-shrink:0; }
+  .circle-btn{ width:38px; height:38px; min-height:38px; border-radius:50%; border:1px solid var(--border); background:#fff; color:var(--text); display:flex; align-items:center; justify-content:center; font-size:1.05rem; font-weight:700; cursor:pointer; box-shadow:0 2px 6px rgba(90,55,40,.06); }
+  .circle-btn:active{ transform:scale(.95); background:#fdf3ec; }
+  .title{ font-size:1.05rem; font-weight:800; letter-spacing:.04em; }
+  .status-row{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; flex-shrink:0; }
+  .pill{ background:#fff; border:1px solid var(--border); border-radius:999px; padding:2px 10px; display:inline-flex; align-items:center; gap:5px; box-shadow:0 2px 6px rgba(90,55,40,.05); font-size:.8rem; font-weight:800; min-height:1.7rem; }
+  button.pill{ font-family:inherit; color:var(--text); cursor:pointer; }
+  button.pill:active{ transform:scale(.97); background:#fdf3ec; }
+  #codeDisplay{ font-family:ui-monospace,Menlo,monospace; letter-spacing:.14em; font-weight:900; }
+  .pill .lbl{ font-size:.78rem; color:var(--sub); }
+  .face-dot{ width:24px; height:24px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#ffe3ec,#f8a5c2); border:1.5px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.2); display:inline-flex; align-items:center; justify-content:center; font-size:.72rem; font-weight:900; color:#7a2e4d; flex-shrink:0; }
+  .treat{ font-size:1.1rem; transition:opacity .2s, transform .2s; }
+  .treat.lost{ opacity:.22; filter:grayscale(1); transform:scale(.9); }
+  .code-value{ font-size:1.35rem; font-weight:900; letter-spacing:.22em; background:#fff; border:2px dashed #d8b9a3; border-radius:10px; padding:2px 10px 2px 14px; font-family:ui-monospace,Menlo,monospace; }
+  .menu-sep{ border-top:1px solid #efe0d4; margin:2px 0; }
+  .menu-label{ text-align:center; font-size:.8rem; font-weight:800; color:var(--sub); }
+  .small-btn{ border:1px solid var(--border); background:#fff; border-radius:999px; padding:6px 14px; font-size:.82rem; font-weight:800; cursor:pointer; color:var(--text); font-family:inherit; }
+  .small-btn.primary{ background:#3b2f2f; color:#fff; border-color:#3b2f2f; }
+  .small-btn:active{ transform:scale(.97); }
+  .code-input-row{ display:flex; gap:6px; }
+  .code-input-row input{ flex:1; min-width:0; border:1px solid var(--border); border-radius:10px; padding:8px 10px; font-size:1rem; font-weight:800; letter-spacing:.15em; text-transform:uppercase; font-family:ui-monospace,Menlo,monospace; background:#fff; color:var(--text); }
+  .code-input-row button{ white-space:nowrap; }
+  .code-msg{ font-size:.78rem; font-weight:700; text-align:center; min-height:1em; color:var(--sub); }
+  .code-msg.err{ color:var(--danger); }
+  .code-msg.ok{ color:var(--success); }
+  .rules{ display:grid; grid-template-columns:repeat(3,1fr); gap:4px; background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:5px 6px; box-shadow:0 2px 8px rgba(90,55,40,.05); flex-shrink:0; }
+  .rule{ display:flex; align-items:center; justify-content:center; gap:5px; padding:2px 2px; font-size:.6rem; font-weight:800; line-height:1.2; text-align:left; }
+  .rule + .rule{ border-left:1px solid #efe0d4; }
+  .mini{ display:grid; grid-template-columns:repeat(3,8px); grid-template-rows:repeat(3,8px); gap:1.5px; background:#d8c3b4; padding:1.5px; border-radius:3px; flex-shrink:0; }
+  .mini span{ background:#fff9f5; border-radius:1.5px; font-size:6px; line-height:8px; text-align:center; font-weight:900; color:#6b534c; }
+  .mini span.hi{ background:#f4b942; }
+  .board-card{ position:relative; background:#fff; border:1px solid var(--border); border-radius:18px; padding:8px; box-shadow:0 8px 22px rgba(85,50,35,.08); overflow:hidden; flex:1 1 auto; min-height:0; display:flex; align-items:center; justify-content:center; }
+  .board{ display:grid; grid-template-columns:repeat(8,1fr); grid-template-rows:repeat(8,1fr); gap:3px; background:#fff; border-radius:12px; padding:0; aspect-ratio:1/1; width:min(100%, calc(100dvh - 268px)); touch-action:none; user-select:none; -webkit-user-select:none; }
+  .cell{ position:relative; border-radius:6px; display:flex; align-items:center; justify-content:center; cursor:pointer; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; box-shadow:inset 0 -2px 0 rgba(0,0,0,.14); transition:transform .06s; }
+  .board.ended .cell{ cursor:default; }
+  .cell .face{ width:86%; height:86%; border-radius:50%; background:radial-gradient(circle at 35% 32%,#fff0f5,#ffc2d6 55%,#f78fb3); border:2px solid #fff; box-shadow:0 1.5px 4px rgba(0,0,0,.3); display:flex; align-items:center; justify-content:center; font-size:clamp(.8rem,4.5vw,1.3rem); font-weight:900; color:#7a2e4d; pointer-events:none; z-index:2; }
+  .cell.revealed::after{ content:""; position:absolute; inset:2px; border:2px dashed #fff; border-radius:5px; background:rgba(255,255,255,.22); pointer-events:none; z-index:1; }
+  .cell.mark-x .x-layer{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:2; }
+  .cell.mark-x svg{ width:62%; height:62%; filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.28)); }
+  .cell.wrong{ box-shadow:inset 0 0 0 3px var(--danger); animation:shake .32s ease; }
+  @keyframes shake{ 0%,100%{transform:translate(0,0)} 25%{transform:translate(-3px,0)} 75%{transform:translate(3px,0)} }
+  .stamp{ position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(255,250,246,.3); pointer-events:none; z-index:15; }
+  .stamp.active{ display:flex; }
+  .stamp span{ padding:8px 26px; border-radius:12px; border:5px solid #c92a2a; background:rgba(255,255,255,.92); color:#c92a2a; font-size:clamp(1.7rem,8vw,2.5rem); font-weight:900; letter-spacing:.14em; transform:rotate(-7deg); box-shadow:0 6px 16px rgba(201,42,42,.3); animation:press .42s cubic-bezier(.22,1.15,.36,1) forwards; }
+  @keyframes press{ 0%{opacity:0; transform:scale(2.1) rotate(-14deg)} 65%{opacity:.97; transform:scale(.94) rotate(-6deg)} 100%{opacity:.95; transform:scale(1) rotate(-7deg)} }
+  @media (prefers-reduced-motion: reduce){ .stamp span{ animation:none; } .cell.wrong{ animation:none; } }
+  .banner{ background:#fff; border:1px solid var(--border); border-radius:12px; padding:8px 10px; text-align:center; font-size:.8rem; font-weight:700; box-shadow:0 2px 8px rgba(90,55,40,.05); display:flex; flex-direction:column; align-items:center; gap:6px; line-height:1.45; flex-shrink:0; }
+  .banner.hint{ font-size:.74rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+  .banner.clear{ background:#ecfdf3; border-color:#86efac; color:var(--success); }
+  .banner.over{ background:#fef2f2; border-color:#fca5a5; color:var(--danger); }
+  .banner .row{ display:flex; gap:6px; flex-wrap:wrap; justify-content:center; }
+  .next-btn{ background:var(--success); color:#fff; border:none; border-radius:999px; padding:8px 18px; font-size:.86rem; font-weight:800; cursor:pointer; font-family:inherit; box-shadow:0 3px 8px rgba(46,139,87,.25); }
+  .modal-bg{ position:fixed; inset:0; background:rgba(35,22,18,.42); display:none; align-items:center; justify-content:center; padding:18px; z-index:50; }
+  .modal-bg.open{ display:flex; }
+  .modal{ width:100%; max-width:340px; background:#fff; border:1px solid var(--border); border-radius:18px; padding:18px; box-shadow:0 12px 30px rgba(0,0,0,.16); display:flex; flex-direction:column; gap:10px; max-height:88vh; overflow-y:auto; }
+  .modal h2{ font-size:1rem; font-weight:800; text-align:center; margin:0; }
+  .tut{ font-size:.9rem; font-weight:700; line-height:1.7; background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:12px; margin:0; }
+  .tut ul{ margin:6px 0 0; padding-left:1.2em; }
+  .modal-btn{ width:100%; padding:10px 14px; border-radius:12px; border:1px solid var(--border); background:#fffaf6; color:var(--text); font-size:.88rem; font-weight:800; cursor:pointer; font-family:inherit; text-align:center; }
+  .modal-btn.primary{ background:#3b2f2f; color:#fff; border-color:#3b2f2f; }
+  .modal .code-value{ align-self:center; }
+  .toast{ position:fixed; left:50%; bottom:calc(24px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); transform:translateX(-50%) translateY(20px); background:#3b2f2f; color:#fff; font-size:.84rem; font-weight:800; padding:10px 18px; border-radius:999px; opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; z-index:99; white-space:nowrap; max-width:92vw; }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  .gen-note{ font-size:.64rem; color:var(--sub); text-align:center; font-weight:700; flex-shrink:0; line-height:1.2; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="header-bar">
+    <button class="circle-btn" id="retryBtn" title="やり直し" aria-label="やり直し">←</button>
+    <div class="title">らでんを探せ</div>
+    <button class="circle-btn" id="menuBtn" title="メニュー" aria-label="メニュー">⚙</button>
+  </header>
+
+  <div class="status-row">
+    <div class="pill"><span class="lbl">残りらでん</span><span class="face-dot">ら</span><span id="remainCount">8人</span></div>
+    <div class="pill"><span class="lbl">残りライフ</span><span id="livesBox"><span class="treat">🍶</span><span class="treat">🍶</span><span class="treat">🍶</span></span></div>
+    <div class="pill"><span class="lbl">タイム</span><span id="timerDisplay">0:00</span></div>
+    <button class="pill" id="codeChip" aria-label="盤面コードと共有メニューを開く"><span class="lbl">コード</span><span id="codeDisplay">------</span></button>
+  </div>
+
+  <section class="rules" aria-label="ゲームルール">
+    <div class="rule"><div class="mini"><span class="hi"></span><span class="hi"></span><span></span><span class="hi"></span><span></span><span></span><span></span><span></span><span></span></div><span>1色に1人</span></div>
+    <div class="rule"><div class="mini"><span>✕</span><span>✕</span><span></span><span>✕</span><span></span><span></span><span>✕</span><span></span><span></span></div><span>行と列に1人ずつ</span></div>
+    <div class="rule"><div class="mini"><span>✕</span><span>✕</span><span>✕</span><span>✕</span><span></span><span>✕</span><span>✕</span><span>✕</span><span>✕</span></div><span>らでん同士は隣接不可</span></div>
+  </section>
+
+  <main class="board-card">
+    <div id="board" class="board"></div>
+    <div class="stamp" id="stamp"><span>クリア</span></div>
+  </main>
+
+  <div id="status" class="banner">盤面を生成中…</div>
+  <div class="gen-note" id="genNote"></div>
+</div>
+
+<div class="modal-bg open" id="tutorialModal">
+  <div class="modal">
+    <h2>遊び方</h2>
+    <div class="tut">
+      8×8の盤面に「らでん」が8人隠れています。
+      <ul>
+        <li>同じ色のエリアに1人だけ</li>
+        <li>各行・各列に1人ずつ</li>
+        <li>らでん同士はタテ・ヨコ・ナナメで隣り合わない</li>
+      </ul>
+      <br>タップで ✕印（除外メモ）、<b>ダブルタップ</b>で「ここにいる！」と発見判定。なぞるとまとめて ✕ が付けられます。<br>
+      発見を間違えるとライフ 🍶 が1つ減り、3回間違えるとゲームオーバーです。<br><br>
+      盤面コードを共有すれば、友だちと<b>まったく同じ盤面</b>でタイムを競えます。
+    </div>
+    <button class="modal-btn primary" id="startBtn">はじめる</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="menuModal">
+  <div class="modal">
+    <h2>盤面メニュー</h2>
+    <div style="text-align:center; font-size:.8rem; font-weight:800; color:var(--sub);">現在の盤面コード</div>
+    <span class="code-value" id="menuCodeDisplay">------</span>
+    <button class="modal-btn primary" id="menuNewBtn">🎲 新しい盤面を生成</button>
+    <button class="modal-btn" id="menuShareLinkBtn">🔗 共有リンクをコピー</button>
+    <button class="modal-btn" id="menuCopyLinkBtn">📣 共有用テキストをコピー</button>
+    <button class="modal-btn" id="menuCopyCodeBtn">盤面コードをコピー</button>
+    <div class="menu-sep"></div>
+    <div class="menu-label">コードを入力して同じ盤面で遊ぶ</div>
+    <div class="code-input-row">
+      <input id="codeInput" type="text" placeholder="コードを入力（例: K7M2PX）" maxlength="12" autocomplete="off" autocapitalize="characters" aria-label="盤面コード入力" />
+      <button class="small-btn primary" id="loadCodeBtn">この盤面で遊ぶ</button>
+    </div>
+    <div class="code-msg" id="codeMsg">同じコードを入れれば、誰でも同じ盤面で遊べます</div>
+    <div class="menu-sep"></div>
+    <button class="modal-btn" id="menuRetryBtn">↺ 現在の盤面をやり直す</button>
+    <button class="modal-btn" id="menuHowBtn">📖 遊び方を見る</button>
+    <button class="modal-btn" id="menuCloseBtn">✕ 閉じる</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+var SIZE = 8, MAX_LIVES = 3, DOUBLE_TAP_MS = 280;
+var REGION_IDS = ["R","O","Y","L","G","C","B","V"];
+var COLOR_MAP = { R:"#ef5350", O:"#ff9800", Y:"#fdd835", L:"#9ccc65", G:"#26a69a", C:"#29b6f6", B:"#5c6bc0", V:"#ab47bc" };
+var CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 0/O/1/I/L混同回避のため L も除外気味に残す→実際は除外
+CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+/* ---------- Seeded PRNG ---------- */
+function hashCode(str){
+  var h = 2166136261 >>> 0;
+  for (var i=0;i<str.length;i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+  return h >>> 0;
+}
+function mulberry32(seed){
+  var a = seed >>> 0;
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function makeRng(code){ return mulberry32(hashCode("RADEN::" + code)); }
+function rngShuffle(rng, arr){
+  var copy = arr.slice();
+  for (var i=copy.length-1;i>0;i--){ var j = Math.floor(rng()*(i+1)); var t=copy[i]; copy[i]=copy[j]; copy[j]=t; }
+  return copy;
+}
+function normalizeCode(raw){
+  if (!raw) return null;
+  var s = String(raw).toUpperCase().replace(/[\s\-_]/g,"").replace(/0/g,"O").replace(/1/g,"I");
+  // 正規化後、許可文字のみ・6文字か検証（0/O/1/I は入力ミスとして弾く）
+  if (!/^[A-Z2-9]{6}$/.test(s)) return null;
+  for (var i=0;i<s.length;i++){ if (CODE_CHARS.indexOf(s[i]) < 0) return null; }
+  return s;
+}
+function randomCode(){
+  var s = "";
+  var buf = new Uint32Array(6);
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(buf); else for (var i=0;i<6;i++) buf[i]=Math.floor(Math.random()*4294967296);
+  for (var k=0;k<6;k++) s += CODE_CHARS[buf[k] % CODE_CHARS.length];
+  return s;
+}
+
+/* ---------- Board generation (seeded, deterministic) ---------- */
+function isAdj(r1,c1,r2,c2){ return Math.abs(r1-r2)<=1 && Math.abs(c1-c2)<=1; }
+
+function genSolution(rng){
+  var posByRow = new Array(SIZE).fill(-1), usedCol = new Array(SIZE).fill(false);
+  function bt(r){
+    if (r===SIZE) return true;
+    var cols = rngShuffle(rng,[0,1,2,3,4,5,6,7]);
+    for (var i=0;i<cols.length;i++){
+      var c = cols[i];
+      if (usedCol[c]) continue;
+      if (r>0 && Math.abs(posByRow[r-1]-c)<=1) continue;
+      posByRow[r]=c; usedCol[c]=true;
+      if (bt(r+1)) return true;
+      usedCol[c]=false; posByRow[r]=-1;
+    }
+    return false;
+  }
+  bt(0);
+  var sol = [], coords = [];
+  for (var r=0;r<SIZE;r++){ var row=new Array(SIZE).fill(false); row[posByRow[r]]=true; sol.push(row); coords.push({r:r,c:posByRow[r]}); }
+  return { sol:sol, coords:coords };
+}
+
+function genRegions(rng, coords){
+  var regs = rngShuffle(rng, REGION_IDS);
+  var grid = [];
+  for (var r=0;r<SIZE;r++){ grid.push(new Array(SIZE).fill(null)); }
+  var caps = rngShuffle(rng,[2,4,6,8,9,10,12,13]);
+  var cap = {}, counts = {};
+  regs.forEach(function(reg,idx){ cap[reg]=caps[idx]; grid[coords[idx].r][coords[idx].c]=reg; counts[reg]=1; });
+  var dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  var unassigned = SIZE*SIZE - SIZE, guard = 0;
+  while (unassigned>0 && guard<2000){
+    guard++;
+    // 小さい領域を優先しつつランダム性を持たせる
+    var pool = regs.filter(function(x){ return counts[x]<cap[x]; });
+    if (!pool.length) pool = regs.slice();
+    pool.sort(function(a,b){ return counts[a]-counts[b]; });
+    var minC = counts[pool[0]];
+    var smallest = pool.filter(function(x){ return counts[x]<=minC+2; });
+    var order = rngShuffle(rng, smallest);
+    var moved = false;
+    for (var oi=0; oi<order.length && !moved; oi++){
+      var reg = order[oi];
+      var cands = [];
+      for (var rr=0;rr<SIZE;rr++) for (var cc=0;cc<SIZE;cc++){
+        if (grid[rr][cc]!==reg) continue;
+        for (var d=0;d<4;d++){
+          var nr=rr+dirs[d][0], nc=cc+dirs[d][1];
+          if (nr<0||nr>=SIZE||nc<0||nc>=SIZE||grid[nr][nc]!==null) continue;
+          if (coords.some(function(p){ return p.r===nr&&p.c===nc; })) continue;
+          cands.push({r:nr,c:nc});
+        }
+      }
+      // 重複除去
+      var seen={}, uniq=[];
+      cands.forEach(function(p){ var k=p.r+","+p.c; if(!seen[k]){seen[k]=1;uniq.push(p);} });
+      if (uniq.length){
+        var pick = uniq[Math.floor(rng()*uniq.length)];
+        grid[pick.r][pick.c]=reg; counts[reg]++; unassigned--; moved=true;
+      }
+    }
+    if (!moved) break;
+  }
+  for (var r2=0;r2<SIZE;r2++) for (var c2=0;c2<SIZE;c2++){
+    if (grid[r2][c2]===null){
+      var ds = rngShuffle(rng,dirs);
+      for (var d2=0;d2<4;d2++){ var ar=r2+ds[d2][0], ac=c2+ds[d2][1]; if(ar>=0&&ar<SIZE&&ac>=0&&ac<SIZE&&grid[ar][ac]!==null){ grid[r2][c2]=grid[ar][ac]; break; } }
+      if (grid[r2][c2]===null) grid[r2][c2]=regs[0];
+    }
+  }
+  return grid;
+}
+
+function countSolutions(regGrid, limit){
+  var posByRow=new Array(SIZE).fill(-1), usedCol=new Array(SIZE).fill(false), usedReg={}, count=0, first=null;
+  function dfs(r){
+    if (count>=limit) return;
+    if (r===SIZE){ count++; if(!first) first=posByRow.slice(); return; }
+    for (var c=0;c<SIZE;c++){
+      if (usedCol[c]) continue;
+      var reg=regGrid[r][c];
+      if (usedReg[reg]) continue;
+      var adj=false;
+      for (var pr=0;pr<r;pr++){ if (isAdj(pr,posByRow[pr],r,c)){ adj=true; break; } }
+      if (adj) continue;
+      posByRow[r]=c; usedCol[c]=true; usedReg[reg]=true;
+      dfs(r+1);
+      delete usedReg[reg]; usedCol[c]=false; posByRow[r]=-1;
+      if (count>=limit) return;
+    }
+  }
+  dfs(0);
+  return { count:count, first:first };
+}
+
+/* 論理ソルバ: シングル確定＋候補消去＋ポインティング/クレーミング＋2候補隣接消去 */
+function logicSolve(regGrid){
+  var b=[]; // 0=候補, 1=確定, 2=除外
+  for (var r=0;r<SIZE;r++) b.push(new Array(SIZE).fill(0));
+  var solved=0;
+  function setX(r,c){ if(b[r][c]===0){ b[r][c]=2; return true; } return false; }
+  function placeQueen(r,c){
+    if (b[r][c]===2) return false;
+    if (b[r][c]!==1){ b[r][c]=1; solved++; }
+    for (var dr=-1;dr<=1;dr++) for (var dc=-1;dc<=1;dc++){
+      if(!dr&&!dc) continue; var nr=r+dr,nc=c+dc;
+      if(nr>=0&&nr<SIZE&&nc>=0&&nc<SIZE){ if(b[nr][nc]===1) return false; setX(nr,nc); }
+    }
+    for (var i=0;i<SIZE;i++){
+      if(i!==c){ if(b[r][i]===1) return false; setX(r,i); }
+      if(i!==r){ if(b[i][c]===1) return false; setX(i,c); }
+    }
+    var reg=regGrid[r][c];
+    for (var rr=0;rr<SIZE;rr++) for (var cc=0;cc<SIZE;cc++){
+      if((rr!==r||cc!==c)&&regGrid[rr][cc]===reg){ if(b[rr][cc]===1) return false; setX(rr,cc); }
+    }
+    return true;
+  }
+  function groups(){
+    var g=[];
+    for (var r=0;r<SIZE;r++){ var row=[]; for(var c=0;c<SIZE;c++) row.push({r:r,c:c}); g.push(row); }
+    for (var c2=0;c2<SIZE;c2++){ var col=[]; for(var r2=0;r2<SIZE;r2++) col.push({r:r2,c:c2}); g.push(col); }
+    REGION_IDS.forEach(function(reg){ var cells=[]; for(var r3=0;r3<SIZE;r3++) for(var c3=0;c3<SIZE;c3++) if(regGrid[r3][c3]===reg) cells.push({r:r3,c:c3}); g.push(cells); });
+    return g;
+  }
+  var changed=true, guard=0;
+  while (changed && guard<60){
+    changed=false; guard++;
+    var gs=groups(), gi, grp, open;
+    for (gi=0;gi<gs.length;gi++){
+      grp=gs[gi];
+      if (grp.some(function(p){return b[p.r][p.c]===1;})) continue;
+      open=grp.filter(function(p){return b[p.r][p.c]===0;});
+      if (!open.length) return { solved:-1, valid:false };
+      if (open.length===1){ if(!placeQueen(open[0].r,open[0].c)) return {solved:-1,valid:false}; changed=true; }
+    }
+    // 色→行/列 ポインティング
+    REGION_IDS.forEach(function(reg){
+      var has=false, cands=[];
+      for (var r=0;r<SIZE;r++) for (var c=0;c<SIZE;c++) if(regGrid[r][c]===reg){ if(b[r][c]===1) has=true; else if(b[r][c]===0) cands.push({r:r,c:c}); }
+      if (!has && cands.length>=2){
+        if (cands.every(function(p){return p.r===cands[0].r;})){ var tr=cands[0].r; for(var c2=0;c2<SIZE;c2++) if(regGrid[tr][c2]!==reg && setX(tr,c2)) changed=true; }
+        if (cands.every(function(p){return p.c===cands[0].c;})){ var tc=cands[0].c; for(var r2=0;r2<SIZE;r2++) if(regGrid[r2][tc]!==reg && setX(r2,tc)) changed=true; }
+      }
+    });
+    // 行/列→色 クレーミング
+    for (var r4=0;r4<SIZE;r4++){
+      var hasR=false, cr=[];
+      for (var c4=0;c4<SIZE;c4++){ if(b[r4][c4]===1) hasR=true; else if(b[r4][c4]===0) cr.push({r:r4,c:c4,reg:regGrid[r4][c4]}); }
+      if (!hasR && cr.length>=2 && cr.every(function(p){return p.reg===cr[0].reg;})){
+        var treg=cr[0].reg;
+        for (var rr2=0;rr2<SIZE;rr2++){ if(rr2===r4) continue; for(var cc2=0;cc2<SIZE;cc2++) if(regGrid[rr2][cc2]===treg && setX(rr2,cc2)) changed=true; }
+      }
+    }
+    for (var c5=0;c5<SIZE;c5++){
+      var hasC=false, cc5=[];
+      for (var r5=0;r5<SIZE;r5++){ if(b[r5][c5]===1) hasC=true; else if(b[r5][c5]===0) cc5.push({r:r5,c:c5,reg:regGrid[r5][c5]}); }
+      if (!hasC && cc5.length>=2 && cc5.every(function(p){return p.reg===cc5[0].reg;})){
+        var treg2=cc5[0].reg;
+        for (var rr3=0;rr3<SIZE;rr3++) for(var cc3=0;cc3<SIZE;cc3++){ if(cc3===c5) continue; if(regGrid[rr3][cc3]===treg2 && setX(rr3,cc3)) changed=true; }
+      }
+    }
+    if (!changed){
+      var gs2=groups();
+      for (var g2=0;g2<gs2.length;g2++){
+        var grp2=gs2[g2];
+        if (grp2.some(function(p){return b[p.r][p.c]===1;})) continue;
+        var open2=grp2.filter(function(p){return b[p.r][p.c]===0;});
+        if (open2.length===2){
+          var a=open2[0], bb=open2[1];
+          for (var r6=0;r6<SIZE;r6++) for (var c6=0;c6<SIZE;c6++){
+            if (b[r6][c6]!==0) continue;
+            if ((r6===a.r&&c6===a.c)||(r6===bb.r&&c6===bb.c)) continue;
+            if (isAdj(a.r,a.c,r6,c6)&&isAdj(bb.r,bb.c,r6,c6)) if(setX(r6,c6)) changed=true;
+          }
+        }
+      }
+    }
+  }
+  return { solved:solved, valid:true, grid:b };
+}
+
+function regionsConnected(regGrid){
+  var dirs=[[-1,0],[1,0],[0,-1],[0,1]];
+  for (var k=0;k<REGION_IDS.length;k++){
+    var reg=REGION_IDS[k], cells=[], start=null, total=0;
+    for (var r=0;r<SIZE;r++) for (var c=0;c<SIZE;c++) if(regGrid[r][c]===reg){ total++; if(!start) start={r:r,c:c}; }
+    if (!total) return false;
+    var seen={}, stack=[start], cnt=0; seen[start.r+","+start.c]=1;
+    while(stack.length){ var cur=stack.pop(); cnt++; for(var d=0;d<4;d++){ var nr=cur.r+dirs[d][0], nc=cur.c+dirs[d][1]; if(nr>=0&&nr<SIZE&&nc>=0&&nc<SIZE&&regGrid[nr][nc]===reg&&!seen[nr+","+nc]){ seen[nr+","+nc]=1; stack.push({r:nr,c:nc}); } } }
+    if (cnt!==total) return false;
+  }
+  return true;
+}
+
+function findSolutions(regGrid, limit){
+  var posByRow=new Array(SIZE).fill(-1), usedCol=new Array(SIZE).fill(false), usedReg={}, out=[];
+  function dfs(r){
+    if (out.length>=limit) return;
+    if (r===SIZE){ out.push(posByRow.slice()); return; }
+    for (var c=0;c<SIZE;c++){
+      if (usedCol[c]) continue;
+      var reg=regGrid[r][c];
+      if (usedReg[reg]) continue;
+      var adj=false;
+      for (var pr=0;pr<r;pr++){ if (isAdj(pr,posByRow[pr],r,c)){ adj=true; break; } }
+      if (adj) continue;
+      posByRow[r]=c; usedCol[c]=true; usedReg[reg]=true;
+      dfs(r+1);
+      delete usedReg[reg]; usedCol[c]=false; posByRow[r]=-1;
+      if (out.length>=limit) return;
+    }
+  }
+  dfs(0);
+  return out;
+}
+function regionConnectedSingle(regGrid, reg){
+  var dirs=[[-1,0],[1,0],[0,-1],[0,1]], start=null, total=0;
+  for (var r=0;r<SIZE;r++) for (var c=0;c<SIZE;c++) if(regGrid[r][c]===reg){ total++; if(!start) start={r:r,c:c}; }
+  if (!total) return false;
+  var seen={}, stack=[start], cnt=0; seen[start.r+","+start.c]=1;
+  while(stack.length){ var cur=stack.pop(); cnt++; for(var d=0;d<4;d++){ var nr=cur.r+dirs[d][0], nc=cur.c+dirs[d][1]; if(nr>=0&&nr<SIZE&&nc>=0&&nc<SIZE&&regGrid[nr][nc]===reg&&!seen[nr+","+nc]){ seen[nr+","+nc]=1; stack.push({r:nr,c:nc}); } } }
+  return cnt===total;
+}
+function neighborRegions(regGrid, r, c){
+  var dirs=[[-1,0],[1,0],[0,-1],[0,1]], set={}, out=[];
+  for (var d=0;d<4;d++){ var nr=r+dirs[d][0], nc=c+dirs[d][1]; if(nr>=0&&nr<SIZE&&nc>=0&&nc<SIZE){ var reg=regGrid[nr][nc]; if(reg!==regGrid[r][c]&&!set[reg]){ set[reg]=1; out.push(reg); } } }
+  return out;
+}
+/* マス(r,c)を newReg に付け替える（連結性が保てる場合のみ）。成功で true */
+function tryRecolor(regGrid, r, c, newReg, solGrid){
+  if (solGrid[r][c]) return false;
+  var old=regGrid[r][c];
+  if (old===newReg) return false;
+  regGrid[r][c]=newReg;
+  var ok = regionConnectedSingle(regGrid, old) && regionConnectedSingle(regGrid, newReg);
+  if (!ok){ regGrid[r][c]=old; return false; }
+  return true;
+}
+function solEquals(posByRow, solGrid){
+  for (var r=0;r<SIZE;r++) if(!solGrid[r][posByRow[r]]) return false;
+  return true;
+}
+
+function generateBoard(code){
+  var rng = makeRng(code);
+  var OUTER = 12;
+  for (var outer=0; outer<OUTER; outer++){
+    var gen = genSolution(rng);
+    var regGrid = genRegions(rng, gen.coords);
+    if (!regionsConnected(regGrid)) continue;
+    var steps = 0, MAX_STEPS = 400;
+    while (steps < MAX_STEPS){
+      steps++;
+      var sols = findSolutions(regGrid, 2);
+      if (sols.length===1 && solEquals(sols[0], gen.sol)){
+        var ls = logicSolve(regGrid);
+        if (ls.valid && ls.solved===SIZE){
+          return { sol:gen.sol, regGrid:regGrid, logic:true, attempts:outer*MAX_STEPS+steps };
+        }
+        // 一意だが論理ソルバで詰まる → 境界マスをランダムに付け替えて揺らす
+        var movedP=false;
+        var borderCells=[];
+        for (var br=0;br<SIZE;br++) for (var bc=0;bc<SIZE;bc++) if(!gen.sol[br][bc] && neighborRegions(regGrid,br,bc).length) borderCells.push({r:br,c:bc});
+        borderCells = rngShuffle(rng, borderCells);
+        for (var bi=0; bi<borderCells.length && !movedP; bi++){
+          var nrs = rngShuffle(rng, neighborRegions(regGrid, borderCells[bi].r, borderCells[bi].c));
+          for (var ni=0; ni<nrs.length; ni++){
+            // 付け替え後も一意性が保てる場合だけ採用
+            var oldReg = regGrid[borderCells[bi].r][borderCells[bi].c];
+            if (tryRecolor(regGrid, borderCells[bi].r, borderCells[bi].c, nrs[ni], gen.sol)){
+              var chk = findSolutions(regGrid, 2);
+              if (chk.length===1 && solEquals(chk[0], gen.sol)){ movedP=true; break; }
+              regGrid[borderCells[bi].r][borderCells[bi].c]=oldReg;
+            }
+          }
+        }
+        if (!movedP) break; // 揺らせなければ次の外側試行へ
+        continue;
+      }
+      if (sols.length===0) break; // 起こり得ないが安全策
+      // 別解を壊す: 別解のクイーンマスを隣接領域へ付け替える
+      var alt = null;
+      for (var si=0; si<sols.length; si++){ if (!solEquals(sols[si], gen.sol)){ alt=sols[si]; break; } }
+      if (!alt) break;
+      var moved=false;
+      var diffRows=[];
+      for (var dr2=0; dr2<SIZE; dr2++) if (alt[dr2]!==gen.coords[dr2].c) diffRows.push(dr2);
+      diffRows = rngShuffle(rng, diffRows);
+      for (var di=0; di<diffRows.length && !moved; di++){
+        var qr=diffRows[di], qc=alt[qr];
+        var nregs = rngShuffle(rng, neighborRegions(regGrid, qr, qc));
+        for (var nj=0; nj<nregs.length; nj++){
+          if (tryRecolor(regGrid, qr, qc, nregs[nj], gen.sol)){ moved=true; break; }
+        }
+      }
+      if (!moved){
+        // 別解マスが付け替え不能なら、別解マスに隣接する境界マスを揺らす
+        for (var di2=0; di2<diffRows.length && !moved; di2++){
+          var ar=diffRows[di2], ac=alt[ar];
+          var around=[];
+          for (var wr=Math.max(0,ar-1); wr<=Math.min(SIZE-1,ar+1); wr++) for (var wc=Math.max(0,ac-1); wc<=Math.min(SIZE-1,ac+1); wc++) if(!gen.sol[wr][wc]&&neighborRegions(regGrid,wr,wc).length) around.push({r:wr,c:wc});
+          around=rngShuffle(rng,around);
+          for (var ai=0; ai<around.length && !moved; ai++){
+            var nrs2=rngShuffle(rng, neighborRegions(regGrid, around[ai].r, around[ai].c));
+            for (var nj2=0; nj2<nrs2.length; nj2++) if (tryRecolor(regGrid, around[ai].r, around[ai].c, nrs2[nj2], gen.sol)){ moved=true; break; }
+          }
+        }
+      }
+      if (!moved) break;
+    }
+  }
+  // フォールバック: 一意解が得られるまで素朴に再試行し、最悪でも盤面を出す
+  var fb=null;
+  for (var a2=0; a2<800 && !fb; a2++){
+    var g2=genSolution(rng), rg2=genRegions(rng, g2.coords);
+    if (!regionsConnected(rg2)) continue;
+    var s2=findSolutions(rg2,2);
+    if (s2.length===1 && solEquals(s2[0], g2.sol)) fb={ sol:g2.sol, regGrid:rg2, logic:false, attempts:-2 };
+  }
+  if (fb) return fb;
+  var g3=genSolution(rng);
+  return { sol:g3.sol, regGrid:genRegions(rng, g3.coords), logic:false, attempts:-1 };
+}
+
+/* ---------- Game state ---------- */
+var currentCode = "", solutionGrid=[], regionGrid=[], stateGrid=[], wrongGrid=[];
+var lives=MAX_LIVES, gameOver=false, isCleared=false, lastMistake=null;
+var timerSec=0, timerId=null, timerRunning=false, started=false;
+
+var boardEl=document.getElementById("board"), statusEl=document.getElementById("status");
+
+function fmtTime(s){ return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
+function startTimer(){ if(timerRunning) return; timerRunning=true; timerId=setInterval(function(){ timerSec++; document.getElementById("timerDisplay").textContent=fmtTime(timerSec); },1000); }
+function stopTimer(){ timerRunning=false; if(timerId){ clearInterval(timerId); timerId=null; } }
+function resetTimer(){ stopTimer(); timerSec=0; document.getElementById("timerDisplay").textContent="0:00"; if(started) startTimer(); }
+
+function setSeedInUrl(code){
+  try{ history.replaceState(null,"","?seed="+code); }catch(e){}
+}
+function shareUrl(code){
+  var base = window.location.href.split(/[?#]/)[0];
+  return base + "?seed=" + code;
+}
+function shareText(code){
+  return "らでんを探せ 盤面コード: " + code + "（ページを開いて ⚙ メニューからこのコードを入力すると、同じ盤面で遊べます）";
+}
+
+var toastTimer=null;
+function toast(msg){
+  var t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){ t.classList.remove("show"); },2200);
+}
+function copyText(text, okMsg){
+  function done(){ toast(okMsg); }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(function(){ fallbackCopy(text); done(); });
+  } else { fallbackCopy(text); done(); }
+}
+function fallbackCopy(text){
+  var ta=document.createElement("textarea"); ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); }catch(e){}
+  document.body.removeChild(ta);
+}
+
+function loadBoard(code, note){
+  currentCode=code;
+  document.getElementById("codeDisplay").textContent=code;
+  document.getElementById("menuCodeDisplay").textContent=code;
+  setSeedInUrl(code);
+  statusEl.className="banner"; statusEl.textContent="盤面を生成中…";
+  // 生成を次フレームに回して表示を更新
+  setTimeout(function(){
+    var t0=performance.now();
+    var res=generateBoard(code);
+    var ms=Math.round(performance.now()-t0);
+    solutionGrid=res.sol; regionGrid=res.regGrid;
+    document.getElementById("genNote").textContent="生成 "+ms+"ms / 試行 "+res.attempts+" 回"+(res.logic?" / 論理のみで解ける盤面":"");
+    resetPlayState();
+    if (note) setCodeMsg(note,"ok");
+  },30);
+}
+function resetPlayState(){
+  lives=MAX_LIVES; gameOver=false; isCleared=false; lastMistake=null;
+  wrongGrid=[]; stateGrid=[];
+  for (var r=0;r<SIZE;r++){ wrongGrid.push(new Array(SIZE).fill(false)); stateGrid.push(new Array(SIZE).fill(0)); }
+  document.getElementById("stamp").classList.remove("active");
+  resetTimer();
+  render();
+}
+function setCodeMsg(msg, cls){
+  var el=document.getElementById("codeMsg"); el.textContent=msg; el.className="code-msg"+(cls?" "+cls:"");
+}
+
+function countPlaced(){ var n=0; for(var r=0;r<SIZE;r++) for(var c=0;c<SIZE;c++) if(stateGrid[r][c]===1) n++; return n; }
+function checkCleared(){
+  var n=0;
+  for(var r=0;r<SIZE;r++) for(var c=0;c<SIZE;c++) if(stateGrid[r][c]===1){ if(!solutionGrid[r][c]) return false; n++; }
+  return n===SIZE;
+}
+
+function xSVG(){
+  return '<span class="x-layer"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="#ffffff" stroke-width="4.4" stroke-linecap="round"/><line x1="19.5" y1="4.5" x2="4.5" y2="19.5" stroke="#ffffff" stroke-width="4.4" stroke-linecap="round"/></svg></span>';
+}
+
+function render(){
+  boardEl.innerHTML="";
+  boardEl.classList.toggle("ended", gameOver||isCleared);
+  for (var r=0;r<SIZE;r++) for (var c=0;c<SIZE;c++){
+    (function(r,c){
+      var cell=document.createElement("div");
+      cell.className="cell"; cell.dataset.r=r; cell.dataset.c=c;
+      cell.style.backgroundColor=COLOR_MAP[regionGrid[r][c]]||"#e0e0e0";
+      if (wrongGrid[r][c]) cell.classList.add("wrong");
+      if (gameOver&&lastMistake&&lastMistake.r===r&&lastMistake.c===c) cell.classList.add("wrong");
+      var val=stateGrid[r][c];
+      var revealed = gameOver && solutionGrid[r][c] && val!==1;
+      if (val===1 || revealed){
+        if (revealed) cell.classList.add("revealed");
+        var f=document.createElement("span"); f.className="face"; f.textContent="ら"; cell.appendChild(f);
+      } else if (val===2){
+        cell.classList.add("mark-x"); cell.innerHTML=xSVG();
+      }
+      cell.addEventListener("pointerdown", function(e){
+        if (gameOver||isCleared) return;
+        if (e.cancelable) e.preventDefault();
+        pointerDownPos={x:e.clientX,y:e.clientY}; pointerDownCell={r:r,c:c};
+        hasMoved=false; isDragging=false;
+      });
+      boardEl.appendChild(cell);
+    })(r,c);
+  }
+  document.getElementById("remainCount").textContent=Math.max(0,SIZE-countPlaced())+"人";
+  var treats=document.querySelectorAll("#livesBox .treat");
+  treats.forEach(function(el,idx){ el.classList.toggle("lost", idx>=lives); });
+  document.getElementById("stamp").classList.toggle("active", isCleared);
+
+  statusEl.className="banner"; statusEl.innerHTML="";
+  if (isCleared){
+    stopTimer();
+    statusEl.classList.add("clear");
+    var msg=document.createElement("span");
+    msg.textContent="🎉 クリア！8人すべてのらでんを発見しました！";
+    var info=document.createElement("span");
+    info.textContent="⏱ "+fmtTime(timerSec)+"　🍶 残りライフ "+lives+"　盤面コード: "+currentCode;
+    var row=document.createElement("div"); row.className="row";
+    var b1=document.createElement("button"); b1.className="next-btn"; b1.textContent="次の問題へ";
+    b1.onclick=function(){ newRandomBoard(); };
+    var b2=document.createElement("button"); b2.className="small-btn primary"; b2.textContent="📋 結果をコピー";
+    b2.onclick=copyResult;
+    row.appendChild(b1); row.appendChild(b2);
+    statusEl.appendChild(msg); statusEl.appendChild(info); statusEl.appendChild(row);
+  } else if (gameOver){
+    stopTimer();
+    statusEl.classList.add("over");
+    var m2=document.createElement("span");
+    m2.textContent="🍶 ゲームオーバー（点線枠が隠れていた「らでん」です）";
+    var info2=document.createElement("span");
+    info2.textContent="盤面コード: "+currentCode+"　⏱ "+fmtTime(timerSec);
+    var row2=document.createElement("div"); row2.className="row";
+    var b3=document.createElement("button"); b3.className="next-btn"; b3.textContent="新しい盤面で再挑戦";
+    b3.onclick=function(){ newRandomBoard(); };
+    var b4=document.createElement("button"); b4.className="small-btn"; b4.textContent="↺ 同じ盤面をやり直す";
+    b4.onclick=function(){ resetPlayState(); };
+    row2.appendChild(b3); row2.appendChild(b4);
+    statusEl.appendChild(m2); statusEl.appendChild(info2); statusEl.appendChild(row2);
+  } else {
+    statusEl.classList.add("hint");
+    statusEl.textContent="タップで✕、ダブルタップで発見、なぞって一括✕";
+  }
+}
+
+function copyResult(){
+  var text="らでんを探せ 盤面コード: "+currentCode+" ⏱ "+fmtTime(timerSec)+" 🍶残り"+lives+" クリア！\n同じ盤面で挑戦: "+shareUrl(currentCode);
+  copyText(text,"結果をコピーしました！友だちに送って競おう");
+}
+
+function toggleRaden(r,c){
+  if (gameOver||isCleared) return;
+  if (stateGrid[r][c]===1){ stateGrid[r][c]=0; render(); return; }
+  if (solutionGrid[r][c]){
+    stateGrid[r][c]=1; wrongGrid[r][c]=false;
+    if (checkCleared()){ isCleared=true; }
+  } else {
+    lives=Math.max(0,lives-1);
+    wrongGrid[r][c]=true;
+    setTimeout(function(){ wrongGrid[r][c]=false; if(!gameOver) render(); },360);
+    if (lives<=0){ gameOver=true; lastMistake={r:r,c:c}; }
+  }
+  render();
+}
+function toggleExclude(r,c){
+  if (gameOver||isCleared) return;
+  if (stateGrid[r][c]===1) return;
+  stateGrid[r][c]= stateGrid[r][c]===2 ? 0 : 2;
+  render();
+}
+
+/* Tap / double-tap / drag handling */
+var pointerDownPos=null, pointerDownCell=null, hasMoved=false, isDragging=false;
+var dragTarget=2, draggedCells={};
+var pendingTimer=null, pendingCell=null, lastTapTime=0, lastTapKey="";
+
+function clearPending(){ if(pendingTimer){ clearTimeout(pendingTimer); pendingTimer=null; } pendingCell=null; }
+function handleTap(r,c){
+  var now=performance.now(), key=r+","+c;
+  if (pendingTimer && pendingCell && lastTapKey===key && now-lastTapTime<=DOUBLE_TAP_MS+120){
+    clearPending(); lastTapTime=0; lastTapKey="";
+    // ダブルタップ時は ✕ を残さない
+    if (stateGrid[r][c]===2) stateGrid[r][c]=0;
+    toggleRaden(r,c);
+    return;
+  }
+  clearPending();
+  lastTapTime=now; lastTapKey=key; pendingCell={r:r,c:c};
+  pendingTimer=setTimeout(function(){ var t=pendingCell; clearPending(); if(t) toggleExclude(t.r,t.c); }, DOUBLE_TAP_MS);
+}
+function beginDrag(r,c){
+  if (stateGrid[r][c]===1) return;
+  isDragging=true; draggedCells={};
+  dragTarget = stateGrid[r][c]===2 ? 0 : 2;
+  applyDrag(r,c);
+}
+function applyDrag(r,c){
+  if (!isDragging||gameOver||isCleared) return;
+  if (stateGrid[r][c]===1) return;
+  var k=r+","+c; if (draggedCells[k]) return; draggedCells[k]=1;
+  if (stateGrid[r][c]!==dragTarget){ stateGrid[r][c]=dragTarget; render(); }
+}
+function cellFromPoint(x,y){
+  var el=document.elementFromPoint(x,y);
+  if (!el) return null;
+  var cellEl = el.closest ? el.closest(".cell") : null;
+  if (!cellEl||!cellEl.dataset||cellEl.dataset.r===undefined) return null;
+  return { r:Number(cellEl.dataset.r), c:Number(cellEl.dataset.c) };
+}
+document.addEventListener("pointermove", function(e){
+  if (!pointerDownPos||!pointerDownCell||gameOver||isCleared) return;
+  var dx=e.clientX-pointerDownPos.x, dy=e.clientY-pointerDownPos.y;
+  if (!hasMoved && dx*dx+dy*dy>64){
+    hasMoved=true; clearPending();
+    beginDrag(pointerDownCell.r, pointerDownCell.c);
+  }
+  if (isDragging){ var t=cellFromPoint(e.clientX,e.clientY); if(t) applyDrag(t.r,t.c); }
+});
+function finishPointer(){
+  if (!pointerDownCell) return;
+  var cell=pointerDownCell, wasDrag=isDragging, moved=hasMoved;
+  pointerDownPos=null; pointerDownCell=null; isDragging=false; hasMoved=false; draggedCells={};
+  if (!wasDrag && !moved && !gameOver && !isCleared) handleTap(cell.r, cell.c);
+}
+document.addEventListener("pointerup", finishPointer);
+document.addEventListener("pointercancel", finishPointer);
+document.addEventListener("dblclick", function(e){ e.preventDefault(); });
+
+/* ---------- UI wiring ---------- */
+function newRandomBoard(){
+  var code=randomCode();
+  document.getElementById("codeInput").value="";
+  loadBoard(code,"新しい盤面を生成しました");
+  closeMenu();
+}
+document.getElementById("retryBtn").addEventListener("click", function(){ resetPlayState(); toast("同じ盤面でやり直しました"); });
+document.getElementById("menuBtn").addEventListener("click", function(){ document.getElementById("menuModal").classList.add("open"); });
+function closeMenu(){ document.getElementById("menuModal").classList.remove("open"); }
+document.getElementById("menuCloseBtn").addEventListener("click", closeMenu);
+document.getElementById("menuModal").addEventListener("click", function(e){ if(e.target.id==="menuModal") closeMenu(); });
+document.getElementById("menuNewBtn").addEventListener("click", function(){ newRandomBoard(); });
+document.getElementById("menuRetryBtn").addEventListener("click", function(){ resetPlayState(); closeMenu(); });
+document.getElementById("menuHowBtn").addEventListener("click", function(){ closeMenu(); document.getElementById("tutorialModal").classList.add("open"); });
+document.getElementById("menuShareLinkBtn").addEventListener("click", function(){ copyText(shareUrl(currentCode),"共有リンクをコピーしました！"); });
+document.getElementById("menuCopyLinkBtn").addEventListener("click", function(){ copyText(shareText(currentCode),"共有用テキストをコピーしました"); });
+document.getElementById("menuCopyCodeBtn").addEventListener("click", function(){ copyText(currentCode,"盤面コード "+currentCode+" をコピーしました"); });
+document.getElementById("codeChip").addEventListener("click", function(){ document.getElementById("menuModal").classList.add("open"); });
+function submitCode(){
+  var raw=document.getElementById("codeInput").value;
+  var code=normalizeCode(raw);
+  if (!code){
+    setCodeMsg("コードが正しくありません。6文字の英数字（0・1・I・O・Lは使えません）で入力してください","err");
+    return;
+  }
+  if (code===currentCode){ setCodeMsg("その盤面は表示中です","ok"); return; }
+  loadBoard(code,"盤面コード "+code+" を読み込みました。同じ盤面で勝負！");
+  closeMenu();
+  toast("盤面コード "+code+" の盤面を読み込みました");
+}
+document.getElementById("loadCodeBtn").addEventListener("click", submitCode);
+document.getElementById("codeInput").addEventListener("keydown", function(e){ if(e.key==="Enter") submitCode(); });
+document.getElementById("startBtn").addEventListener("click", function(){
+  document.getElementById("tutorialModal").classList.remove("open");
+  if (!started){ started=true; startTimer(); }
+});
+
+/* ---------- Init ---------- */
+(function init(){
+  var params=new URLSearchParams(window.location.search);
+  var seedParam=params.get("seed");
+  var code= seedParam ? normalizeCode(seedParam) : null;
+  if (seedParam && !code) setCodeMsg("URLのコードが不正だったため、新しい盤面を生成しました","err");
+  loadBoard(code || randomCode());
+})();
+</script>
+</body>
+</html>
